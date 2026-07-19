@@ -95,6 +95,10 @@ module {
     Array.tabulate<Nat8>(cs.size() / 2, func i = Nat8.fromNat(hexVal(cs[i * 2]) * 16 + hexVal(cs[i * 2 + 1])));
   };
 
+  /// Obergrenze fuer uint256-Felder. word(n) kodiert nur n mod 2^256, deshalb muessen
+  /// numerische Felder vor Vergleich/Hash hierauf begrenzt werden (siehe verifyPayment).
+  public let UINT256_MAX : Nat = 115792089237316195423570985008687907853269984665640564039457584007913129639936;
+
   /// uint256 big-endian, 32 Bytes
   public func word(n : Nat) : [Nat8] {
     Array.tabulate<Nat8>(32, func i = Nat8.fromNat((n / (256 ** (31 - i : Nat))) % 256));
@@ -275,11 +279,18 @@ module {
     if (not Text.contains(p, #text ("\"network\":\"" # cfg.network # "\""))) return ?"wrong network";
     let from = jsonStr(p, "from");
     if (not validAddress(from)) return ?"malformed authorization.from";
-    if (jsonStr(p, "to") != cfg.payTo) return ?"authorization.to does not match payTo";
+    if (jsonStr(p, "to") != Text.toLowercase(cfg.payTo)) return ?"authorization.to does not match payTo";
+    // KRITISCH: value/validAfter/validBefore werden als unbegrenzte Nat geparst, aber im
+    // EIP-712-structHash nur mod 2^256 gebunden (word(n)). Ohne Range-Check koennte ein
+    // Angreifer z.B. value = 2^256 setzen (Nat-Vergleich "ausreichend", Hash bindet aber
+    // value 0) und mit einer echten 0-Signatur die Bezahlschranke umgehen. Deshalb hart
+    // auf den uint256-Bereich einschraenken, BEVOR verglichen oder gehasht wird.
     let value = decToNat(jsonStr(p, "value"));
+    if (value >= UINT256_MAX) return ?"value out of uint256 range";
     if (value < price) return ?"payment amount below price";
     let validAfter = decToNat(jsonStr(p, "validafter"));
     let validBefore = decToNat(jsonStr(p, "validbefore"));
+    if (validAfter >= UINT256_MAX or validBefore >= UINT256_MAX) return ?"time value out of uint256 range";
     if (nowSec + 5 < validAfter) return ?"authorization not yet valid";
     if (nowSec >= validBefore) return ?"authorization expired";
     let nonce = jsonStr(p, "nonce");

@@ -71,6 +71,16 @@ switch (getHeader(req, "x-payment")) {
 
 The address in `payTo` is controlled only by your canister's threshold signature. The library never holds funds and never asks you to route money through a third party. Payments settle directly between the agent and your wallet.
 
+## Getting the integration right
+
+Two rules keep the paywall safe. Both live on your side, because the library only checks a single payment in isolation.
+
+Settle before you serve. A passing `verifyPayment` means the signature and the amount look right, not that the money moved. Serve the content only after the facilitator confirms the settlement. Verify and serve on its own is not safe.
+
+Deduplicate by nonce. The same signed payment can be sent again. Keep a small store of nonces you have already settled and either reject a repeat or serve the cached response without settling a second time. Use the nonce for this, never the signature, since a signature can be reshaped without changing the signer.
+
+Use 0.1.1 or newer. Version 0.1.0 has a value range bug that lets a crafted payment pass for nothing. See the changelog.
+
 ## A note on volume
 
 At high crawl volume the one outcall per payment starts to matter for cycles. If you expect a lot of traffic, batch several payments into a single settlement. The x402 batch schemes are built for exactly this.
