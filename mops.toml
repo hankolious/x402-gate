@@ -1,0 +1,12 @@
+[package]
+name = "x402-gate"
+version = "0.1.1"
+description = "Pay per crawl for Internet Computer canisters. Charge AI crawlers for your content and settle in USDC, without giving up custody."
+repository = "https://github.com/Hankolious/x402-gate"
+keywords = ["x402", "pay-per-crawl", "usdc", "payments", "ai-agents", "http"]
+license = "MIT"
+
+[dependencies]
+base = "0.16.0"
+sha3 = "0.1.1"
+libsecp256k1 = "0.1.0"
