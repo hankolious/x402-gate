@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+Docs. Added the project links to the readme. No code change from 0.1.1.
+
 ## 0.1.1
 
 Security fix. Do not use 0.1.0.
