@@ -343,4 +343,41 @@ module {
   public func erc20TransferData(to : Text, amount : Nat) : Text {
     "0xa9059cbb" # pad64(Text.toLowercase(Text.trimStart(to, #text "0x"))) # pad64(natToHex(amount));
   };
+
+  // ---- Self-Settlement (EIP-3009) ----
+  // Calldata fuer transferWithAuthorization(address,address,uint256,uint256,uint256,bytes32,uint8,bytes32,bytes32).
+  // Damit fuehrt das Gate die signierte Zahlung selbst on-chain aus (kein Facilitator noetig).
+  // sig ist die 65-Byte-EOA-Signatur (r|s|v) aus dem X-PAYMENT-Payload.
+  public func transferWithAuthData(from : Text, to : Text, value : Nat, validAfter : Nat, validBefore : Nat, nonce : Text, sig : Text) : Text {
+    let sb = hexToBytes(Text.toLowercase(Text.trimStart(sig, #text "0x"))); // r(32) s(32) v(1)
+    let r = hex(Array.subArray(sb, 0, 32));
+    let s = hex(Array.subArray(sb, 32, 32));
+    var v = Nat8.toNat(sb[64]);
+    if (v < 27) v += 27; // EIP-3009 erwartet 27/28
+    "0xe3ee160e"
+    # pad64(Text.toLowercase(Text.trimStart(from, #text "0x")))
+    # pad64(Text.toLowercase(Text.trimStart(to, #text "0x")))
+    # pad64(natToHex(value))
+    # pad64(natToHex(validAfter))
+    # pad64(natToHex(validBefore))
+    # pad64(Text.toLowercase(Text.trimStart(nonce, #text "0x")))
+    # pad64(natToHex(v))
+    # r
+    # s;
+  };
+
+  // Extrahiert die Felder aus einem (bereits per verifyPayment geprueften) Payload und
+  // baut die Settle-Calldata. Parsing identisch zu verifyPayment.
+  public func settleCalldata(payloadJson : Text) : Text {
+    let p = Text.toLowercase(Text.replace(payloadJson, #text " ", ""));
+    transferWithAuthData(
+      jsonStr(p, "from"),
+      jsonStr(p, "to"),
+      decToNat(jsonStr(p, "value")),
+      decToNat(jsonStr(p, "validafter")),
+      decToNat(jsonStr(p, "validbefore")),
+      jsonStr(p, "nonce"),
+      jsonStr(p, "signature"),
+    );
+  };
 };
