@@ -1,6 +1,6 @@
 [package]
 name = "x402-gate"
-version = "0.1.3"
+version = "0.1.4"
 description = "Pay per crawl for Internet Computer canisters. Charge AI crawlers for your content and settle in USDC, without giving up custody."
 repository = "https://github.com/Hankolious/x402-gate"
 keywords = ["x402", "pay-per-crawl", "usdc", "payments", "ai-agents", "http"]

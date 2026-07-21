@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+Docs and tests. Every public function now carries a doc comment, and there is a test suite
+with known answer checks for the keccak hashing, the settlement calldata against a viem
+reference, and the uint256 range property that the 0.1.0 bug turned on. No behaviour change.
+
 ## 0.1.3
 
 Adds self settlement. Two new helpers let your canister execute the payment on chain

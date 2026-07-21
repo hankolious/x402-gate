@@ -45,6 +45,7 @@ module {
     Char.fromNat32(Nat32.fromNat(if (n < 10) { 48 + n } else { 87 + n }));
   };
 
+  /// Bytes as lowercase hex, no 0x prefix.
   public func hex(bytes : [Nat8]) : Text {
     var t = "";
     for (b in bytes.vals()) {
@@ -53,6 +54,7 @@ module {
     t;
   };
 
+  /// A Nat as hex digits, no 0x prefix.
   public func natToHex(n : Nat) : Text {
     if (n == 0) return "0";
     var t = "";
@@ -61,17 +63,20 @@ module {
     t;
   };
 
+  /// One hex character to its value 0 to 15.
   public func hexVal(c : Char) : Nat {
     let n = Nat32.toNat(Char.toNat32(c));
     if (n >= 48 and n <= 57) { n - 48 } else if (n >= 97 and n <= 102) { n - 87 } else if (n >= 65 and n <= 70) { n - 55 } else 0;
   };
 
+  /// Hex digits to a Nat.
   public func hexToNat(h : Text) : Nat {
     var v = 0;
     for (c in h.chars()) { v := v * 16 + hexVal(c) };
     v;
   };
 
+  /// True when every character is a hex digit.
   public func isHex(t : Text) : Bool {
     for (c in t.chars()) {
       let n = Char.toNat32(c);
@@ -80,16 +85,19 @@ module {
     true;
   };
 
+  /// True for a 0x prefixed 20 byte hex address.
   public func validAddress(a : Text) : Bool {
     a.size() == 42 and Text.startsWith(a, #text "0x") and isHex(Text.trimStart(a, #text "0x"));
   };
 
+  /// Left pads a hex string with zeros to 64 characters, one 32 byte word.
   public func pad64(h : Text) : Text {
     var t = h;
     while (t.size() < 64) { t := "0" # t };
     t;
   };
 
+  /// Hex digits to bytes. Expects an even length and no 0x prefix.
   public func hexToBytes(h : Text) : [Nat8] {
     let cs = Text.toArray(h);
     Array.tabulate<Nat8>(cs.size() / 2, func i = Nat8.fromNat(hexVal(cs[i * 2]) * 16 + hexVal(cs[i * 2 + 1])));
@@ -109,6 +117,7 @@ module {
     hexToBytes(pad64(Text.toLowercase(Text.trimStart(h, #text "0x"))));
   };
 
+  /// A decimal string to a Nat.
   public func decToNat(t : Text) : Nat {
     var v = 0;
     for (c in t.chars()) {
@@ -120,12 +129,14 @@ module {
   };
 
   // ---- Keccak / Adressen ----
+  /// keccak256 of the bytes, 32 bytes out.
   public func keccak(bytes : [Nat8]) : [Nat8] {
     let k = Sha3.Keccak(256);
     k.update(bytes);
     k.finalize();
   };
 
+  /// The UTF-8 bytes of the text.
   public func utf8(t : Text) : [Nat8] { Blob.toArray(Text.encodeUtf8(t)) };
 
   /// Pubkey -> Ethereum/Base-Adresse: keccak256(x ++ y), letzte 20 Bytes
@@ -134,6 +145,7 @@ module {
     "0x" # hex(Array.subArray(keccak(Array.subArray(uncompressed, 1, 64)), 12, 20));
   };
 
+  /// The Ethereum address for a compressed SEC1 public key.
   public func ethAddress(compressed : [Nat8]) : Text {
     switch (PublicKey.parse_compressed(compressed)) {
       case (#ok(p)) ethAddressFromPub(p);
@@ -171,6 +183,7 @@ module {
     null;
   };
 
+  /// Decodes base64, standard or url safe, to bytes. Null on bad input.
   public func b64Decode(t : Text) : ?Blob {
     let out = Buffer.Buffer<Nat8>(t.size() * 3 / 4);
     var acc : Nat32 = 0;
@@ -199,6 +212,7 @@ module {
     ));
   };
 
+  /// Encodes bytes as standard base64. Used for the X-PAYMENT-RESPONSE header.
   public func b64Encode(blob : Blob) : Text {
     let arr = Blob.toArray(blob);
     var t = "";
@@ -217,10 +231,12 @@ module {
 
   // ---- JSON-Minimalwerkzeug ----
   // ponytail: String-Match statt JSON-Parser; JSON-Lib ziehen wenn Antworten komplexer werden
+  /// True when the flat JSON text carries the given key set to true.
   public func jsonHasTrue(json : Text, key : Text) : Bool {
     Text.contains(Text.replace(json, #text " ", ""), #text ("\"" # key # "\":true"));
   };
 
+  /// The string value for a key in flat JSON, empty when the key is absent.
   public func jsonStr(json : Text, key : Text) : Text {
     let squashed = Text.replace(json, #text " ", "");
     let parts = Iter.toArray(Text.split(squashed, #text ("\"" # key # "\":\"")));
@@ -234,6 +250,7 @@ module {
   };
 
   // ---- x402 PaymentRequirements (v1, scheme "exact") ----
+  /// One x402 accepts entry as JSON, ready to drop into your 402 response.
   public func requirementsJson(cfg : Config, resource : Text, description : Text, mimeType : Text, price : Nat) : Text {
     "{\"scheme\":\"exact\",\"network\":\"" # cfg.network # "\""
     # ",\"maxAmountRequired\":\"" # Nat.toText(price) # "\""
@@ -246,10 +263,12 @@ module {
     # ",\"extra\":{\"name\":\"" # cfg.assetName # "\",\"version\":\"" # cfg.assetVersion # "\"}}";
   };
 
+  /// A full x402 402 body: the error text and the accepts array.
   public func errorBody(err : Text, requirementsArray : Text) : Text {
     "{\"x402Version\":1,\"error\":\"" # err # "\",\"accepts\":[" # requirementsArray # "]}";
   };
 
+  /// The request body for a facilitator POST to /settle.
   public func settleRequestBody(payloadJson : Text, requirementsJson_ : Text) : Text {
     "{\"x402Version\":1,\"paymentPayload\":" # payloadJson # ",\"paymentRequirements\":" # requirementsJson_ # "}";
   };
@@ -260,6 +279,7 @@ module {
   // ponytail: nur EOA-Signaturen (65 Bytes); ERC-6492-Smart-Wallets ablehnen wir,
   // sonst wuerde der Lange-Signatur-Pfad die lokale Pruefung umgehen.
 
+  /// The EIP-712 domain separator for the asset in the config.
   public func domainSeparator(cfg : Config) : [Nat8] {
     keccak(Array.flatten([
       keccak(utf8("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)")),
@@ -348,6 +368,7 @@ module {
   // Calldata fuer transferWithAuthorization(address,address,uint256,uint256,uint256,bytes32,uint8,bytes32,bytes32).
   // Damit fuehrt das Gate die signierte Zahlung selbst on-chain aus (kein Facilitator noetig).
   // sig ist die 65-Byte-EOA-Signatur (r|s|v) aus dem X-PAYMENT-Payload.
+  /// EIP-3009 transferWithAuthorization calldata, so your canister can settle the payment itself.
   public func transferWithAuthData(from : Text, to : Text, value : Nat, validAfter : Nat, validBefore : Nat, nonce : Text, sig : Text) : Text {
     let sb = hexToBytes(Text.toLowercase(Text.trimStart(sig, #text "0x"))); // r(32) s(32) v(1)
     let r = hex(Array.subArray(sb, 0, 32));
@@ -368,6 +389,7 @@ module {
 
   // Extrahiert die Felder aus einem (bereits per verifyPayment geprueften) Payload und
   // baut die Settle-Calldata. Parsing identisch zu verifyPayment.
+  /// Pulls the fields from a verified payload and returns transferWithAuthorization calldata, ready to sign.
   public func settleCalldata(payloadJson : Text) : Text {
     let p = Text.toLowercase(Text.replace(payloadJson, #text " ", ""));
     transferWithAuthData(
