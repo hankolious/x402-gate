@@ -106,6 +106,10 @@ Serve the content only once the receipt shows success.
 
 At high crawl volume the one outcall per payment starts to matter for cycles. If you expect a lot of traffic, batch several payments into a single settlement. The x402 batch schemes are built for exactly this.
 
+## Deciding who pays
+
+x402-gate charges AI crawlers to read. Writing is the harder question: a real person posting should not pay, only one operator hiding behind many accounts should. [sybil-signals](https://github.com/hankolious/sybil-signals) is the companion for that side. It reads behaviour alone, no identity check and no payment, and returns signals and a score without passing judgment, so your canister decides who needs a gate at all. It composes with x402-gate, with ic402, or with a direct ICRC-2 call.
+
 ## Prefer not to run it yourself
 
 If you would rather not wire up the threshold key, the outcalls and the hosting, there is a managed version. It sets up the gate, keeps it funded, and gives you a dashboard. See [gate.mingleberrymedia.com](https://gate.mingleberrymedia.com).
